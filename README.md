@@ -16,7 +16,7 @@ An independent project: it builds on Serilog through its own extension point (an
 
 ## Requirements
 
-The **.NET 10** SDK.
+The **.NET 10** or **.NET 11** SDK.
 
 ## Packages
 

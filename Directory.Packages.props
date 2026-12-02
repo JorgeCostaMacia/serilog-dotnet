@@ -8,14 +8,14 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageVersion Include="Microsoft.SourceLink.GitHub" Version="10.0.403" />
-		<PackageVersion Include="Serilog" Version="4.4.0" />
+		<PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.100" />
+		<PackageVersion Include="Serilog" Version="4.4.1" />
 		<PackageVersion Include="Serilog.Enrichers.Process" Version="3.0.0" />
 		<PackageVersion Include="Serilog.Enrichers.Thread" Version="4.0.0" />
 		<PackageVersion Include="Serilog.Exceptions" Version="8.4.0" />
 		<PackageVersion Include="Serilog.Sinks.InMemory" Version="2.0.0" />
 		<PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
-		<PackageVersion Include="xunit.v3" Version="4.0.2" />
+		<PackageVersion Include="xunit.v3" Version="4.0.3" />
 	</ItemGroup>
 
 </Project>

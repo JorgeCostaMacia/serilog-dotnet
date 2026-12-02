@@ -50,7 +50,7 @@ Bundled Serilog packages: `Exceptions` and the `Process` / `Thread` enrichers â€
 
 ## Requirements
 
-The **.NET 10** SDK.
+The **.NET 10** or **.NET 11** SDK.
 
 ## About
 
