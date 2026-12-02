@@ -1,0 +1,10 @@
+schema: spec-plan
+skillsScope: global
+
+context: |
+  Extensions for Serilog: a logging baseline as one LoggerConfiguration call (WithDefaults()), with the log context, thread, process and exception-detail enrichers plus the entry assembly's Version and Application, shipped on NuGet as JorgeCostaMacia.Serilog. An independent project, not affiliated with Serilog.
+  Observable behavior here is the public API of the package and the properties that WithDefaults() puts on each log event; the person who sees it is the developer who consumes the package.
+  Stack: C# on net10.0 and net11.0 from the same source (never a per-TFM conditional), Serilog 4.x with Serilog.Enrichers.Thread, Serilog.Enrichers.Process and Serilog.Exceptions, and nothing else; sinks and Serilog.Settings.Configuration stay with the host. Tests: xUnit v4 (xunit.v3 4.x) on Microsoft.Testing.Platform v2, through a real logger and Serilog.Sinks.InMemory.
+  Build and test: dotnet format serilog-dotnet.slnx; dotnet build serilog-dotnet.slnx -c Release; dotnet test serilog-dotnet.slnx -c Release; dotnet pack serilog-dotnet.slnx -c Release. CI also runs dotnet format --verify-no-changes and greps that reject target-typed new(), implicit new[] and collection expressions.
+  Workflow: git-workflow (agent-harness). Each change goes on feature/<name>-<timestamp> (or bugfix/) from develop, and its pull request targets develop and is squashed. A release goes on release/<version> from develop, squashed into develop; develop then merges into main with a merge commit, which publishes the package, and the tag v<version> goes on that merge commit.
+  Conventions: follow the repository's AGENTS.md and the skills that it lists for the code. The baseline extends the LoggerConfiguration that the host already writes, never an Add… facade that replaces AddSerilog. A change to WithDefaults() is a change in what the logging-dotnet skill describes.

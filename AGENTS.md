@@ -2,6 +2,10 @@
 
 Extensions for Serilog — a logging baseline as one `LoggerConfiguration` call: the log context, thread, process and exception-detail enrichers, plus the entry assembly's `Version` and `Application` — shipped on NuGet as `JorgeCostaMacia.Serilog`. An independent project, not affiliated with Serilog: the README says so, and the repo name must never read as Serilog itself.
 
+## Features start with a plan
+
+Every `feat` and every breaking change starts with an OpenSpec change (`/create-plan` or `/openspec-propose`): specs and a `plan.md`, which a person approves before any code. Each run of `/implement-plan-phase` or `/openspec-apply-change` implements one phase in its own pull request, and the last phase archives the change. Fixes, chores and dependency updates do not need a plan. OpenSpec's skills live on each machine, not in the repository: on a new machine, run `openspec init --tools claude --scope global` once, and `openspec update` after each CLI update.
+
 ## Layout
 
 - `src/JorgeCostaMacia.Serilog/` — the package. `test/JorgeCostaMacia.Serilog.Tests/` — its tests, mirroring the package's folders (`Infrastructure/`); a real logger writes into `Serilog.Sinks.InMemory`, so nothing external is needed. `assets/` — icons + social preview.
