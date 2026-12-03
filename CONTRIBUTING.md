@@ -24,17 +24,17 @@ When the checks pass, the owner merges the pull request. The merge publishes the
 
 ## Releasing
 
-All packages share one version, the `VersionPrefix` in the root `Directory.Build.props`. Nobody changes it by hand: [release-please](https://github.com/googleapis/release-please) keeps the release pull request open, `chore(main): release X.Y.Z`, with the new `VersionPrefix` and the `CHANGELOG.md` entry, from the titles of the pull requests merged since the last release. The owner merges it when they want a release: the run creates the tag `vX.Y.Z` and its GitHub Release, and publishes `X.Y.Z` to nuget.org.
+The package's version is the `VersionPrefix` in the root `Directory.Build.props`. Nobody changes it by hand: [release-please](https://github.com/googleapis/release-please) keeps the release pull request open, `chore(main): release X.Y.Z`, with the new `VersionPrefix` and the `CHANGELOG.md` entry, from the titles of the pull requests merged since the last release. The owner merges it when they want a release: the run creates the tag `vX.Y.Z` and its GitHub Release, and publishes `X.Y.Z` to nuget.org.
 
 A fix for an old major goes to a `release/<major>.x` branch, as `git-workflow` says.
 
 ## Building & testing
 
-Packages target **.NET 10** and **.NET 11**. Build with the .NET 11 SDK, with the .NET 10 runtime installed for the `net10.0` tests.
+The package targets **.NET 10** and **.NET 11**. Build with the .NET 11 SDK, with the .NET 10 runtime installed for the `net10.0` tests.
 
 ```bash
 dotnet build -c Release
 dotnet test
 ```
 
-Shared build settings live in the `Directory.Build.props` files: the root holds the target frameworks and the single lockstep `VersionPrefix`, and `src/` the package metadata, SourceLink and symbols; each project's `.csproj` only declares what is unique to it (`Description`, `PackageTags`).
+Shared build settings live in the `Directory.Build.props` files: the root holds the target frameworks and the `VersionPrefix`, and `src/` the package metadata, SourceLink and symbols; the project's `.csproj` only declares what is unique to it (`Description`, `PackageTags`).
