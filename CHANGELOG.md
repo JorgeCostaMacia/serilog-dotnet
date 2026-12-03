@@ -1,6 +1,6 @@
 # Changelog
 
-What a consumer of this package has to act on, newest first. Versions that only touched the docs, the build or the internals are not listed.
+Every released version, newest first. Each entry starts with what a consumer of this package has to do, when there is something, then lists every change that reaches them. Changes to the docs, CI, tests or build alone are not listed. Up to 10.3.1, an entry listed only what to act on, and versions with nothing to act on were not listed.
 
 ## 10.3.0
 

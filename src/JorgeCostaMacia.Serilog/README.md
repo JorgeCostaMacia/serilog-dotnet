@@ -4,7 +4,7 @@ A **Serilog baseline** as a `LoggerConfiguration` extension: one call inside you
 
 [![NuGet](https://img.shields.io/nuget/v/JorgeCostaMacia.Serilog.svg)](https://www.nuget.org/packages/JorgeCostaMacia.Serilog/)
 [![Downloads](https://img.shields.io/nuget/dt/JorgeCostaMacia.Serilog.svg)](https://www.nuget.org/packages/JorgeCostaMacia.Serilog/)
-[![Build](https://github.com/JorgeCostaMacia/serilog-dotnet/actions/workflows/main.yml/badge.svg?branch=main)](https://github.com/JorgeCostaMacia/serilog-dotnet/actions/workflows/main.yml)
+[![Build](https://github.com/JorgeCostaMacia/serilog-dotnet/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/JorgeCostaMacia/serilog-dotnet/actions/workflows/release.yml)
 [![License](https://img.shields.io/github/license/JorgeCostaMacia/serilog-dotnet.svg)](https://github.com/JorgeCostaMacia/serilog-dotnet/blob/main/LICENSE.txt)
 
 ---
