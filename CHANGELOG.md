@@ -2,6 +2,14 @@
 
 Every released version, newest first. Each entry starts with what a consumer of this package has to do, when there is something, then lists every change that reaches them. Changes to the docs, CI, tests or build alone are not listed. Up to 10.3.1, an entry listed only what to act on, and versions with nothing to act on were not listed.
 
+## [10.3.2](https://github.com/JorgeCostaMacia/serilog-dotnet/compare/v10.3.1...v10.3.2) (2026-12-05)
+
+
+### Fixed
+
+* leave out Version and Application when the process has no entry assembly ([b3193c8](https://github.com/JorgeCostaMacia/serilog-dotnet/commit/b3193c8d1e7c5f59b2c553a612326551379b203e))
+* take Version from the entry assembly's informational version, without its build metadata ([b3193c8](https://github.com/JorgeCostaMacia/serilog-dotnet/commit/b3193c8d1e7c5f59b2c553a612326551379b203e))
+
 ## 10.3.0
 
 The package now targets .NET 11 as well as .NET 10. Nothing to change: NuGet picks the assembly of your runtime.
