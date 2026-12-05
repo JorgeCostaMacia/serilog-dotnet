@@ -50,6 +50,20 @@ No `Enrich` array and no enricher assemblies in `Using`.
 
 The first value of a property wins: Serilog adds an enricher's property only *if absent*. So with `ReadFrom.Configuration` first, as above, a `Properties:Application` or `Properties:Version` entry in the section overrides the default. Add one only when you want to replace the value, not by habit. `Version` and `Application` are reserved names: a message-template argument or a `LogContext` property with the same name replaces the value on that event, so give your own properties other names.
 
+### Exceptions of a library
+
+`ExceptionDetail` reads an exception by reflection, property by property, unless a destructurer knows its type. For some library exceptions that is far too much: EF Core's `DbUpdateException` walks from its entries into the `DbContext` and writes every tracked entity, more than 1 MB for one failed save of 51 rows on PostgreSQL. Pass the destructurer of such a type to `WithDefaults`, next to the defaults:
+
+```csharp
+using Serilog.Exceptions.EntityFrameworkCore.Destructurers; // the Serilog.Exceptions.EntityFrameworkCore package
+
+builder.Services.AddSerilog((_, config) => config
+    .ReadFrom.Configuration(builder.Configuration)
+    .WithDefaults(new DbUpdateExceptionDestructurer()));
+```
+
+`DbUpdateExceptionDestructurer` writes only the entries of the failed batch, with their values: about 22 KB in the same case. A service that uses EF Core passes it; this package does not reference EF Core, so a service without it pulls nothing in. Any `IExceptionDestructurer` works the same way, one of the other `Serilog.Exceptions.*` packages or your own, one per exception type: a second destructurer for a type that another one covers throws `ArgumentException` when `WithDefaults` runs.
+
 Bundled Serilog packages: `Exceptions` and the `Process` / `Thread` enrichers — the ones the baseline needs. Your sinks, and `Serilog.Settings.Configuration` for the section above, stay with the host that chooses them.
 
 ## Requirements
