@@ -1,7 +1,10 @@
 using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.Loader;
 using JorgeCostaMacia.Serilog.Infrastructure;
 using Serilog;
 using Serilog.Context;
+using Serilog.Core;
 using Serilog.Events;
 using Serilog.Sinks.InMemory;
 
@@ -13,20 +16,13 @@ namespace JorgeCostaMacia.Serilog.Tests.Infrastructure;
 /// stays visible where it happens. The assertions run a real logger into an in-memory sink, so what is
 /// checked is the properties that reach a log event — not that the method returned something.
 /// </summary>
+/// <remarks>
+/// Some tests replace the process's entry assembly, so the class runs in a collection of its own with
+/// parallelization off, and each test puts the entry assembly back.
+/// </remarks>
+[Collection(nameof(EntryAssemblyCollection))]
 public sealed class SerilogConfigurationExtensionsTests
 {
-    private static (ILogger Logger, InMemorySink Sink) Build()
-    {
-        InMemorySink sink = new InMemorySink();
-        ILogger logger = new LoggerConfiguration()
-            .MinimumLevel.Verbose()
-            .WithDefaults()
-            .WriteTo.Sink(sink)
-            .CreateLogger();
-
-        return (logger, sink);
-    }
-
     [Fact]
     public void WithDefaults_ReturnsTheSameConfiguration_SoItChains()
     {
@@ -35,31 +31,106 @@ public sealed class SerilogConfigurationExtensionsTests
         Assert.Same(configuration, configuration.WithDefaults());
     }
 
-    // The two properties no appsettings entry can produce: both are read off the running entry assembly.
     [Fact]
-    public void WithDefaults_OnALoggedEvent_StampsTheEntryAssemblyVersionAndName()
+    public void WithDefaults_WithANullConfiguration_Throws()
     {
-        (ILogger logger, InMemorySink sink) = Build();
+        LoggerConfiguration? configuration = null;
 
-        logger.Information("Message");
+        Assert.Throws<ArgumentNullException>("configuration", () => configuration!.WithDefaults());
+    }
 
-        LogEvent logEvent = Assert.Single(sink.LogEvents);
-        AssemblyName entryAssembly = Assembly.GetEntryAssembly()!.GetName();
-        Assert.Equal(entryAssembly.Version!.ToString(3), Scalar(logEvent, "Version"));
-        Assert.Equal(entryAssembly.Name, Scalar(logEvent, "Application"));
+    // The two properties no appsettings entry can produce: both are read off the running entry assembly.
+    // The informational version is the one a release sets; its "+commit" build metadata is cut.
+    [Fact]
+    public void WithDefaults_OnALoggedEvent_StampsTheEntryAssemblyInformationalVersionAndName()
+    {
+        Assembly entryAssembly = EntryAssembly("Sample.Api", new Version(1, 2, 0, 0), "1.2.3-beta.1+0a1b2c3");
+
+        LogEvent logEvent = WithEntryAssembly(
+            entryAssembly,
+            () => LogOne(configuration => configuration.WithDefaults()));
+
+        Assert.Equal("1.2.3-beta.1", Scalar(logEvent, "Version"));
+        Assert.Equal("Sample.Api", Scalar(logEvent, "Application"));
+    }
+
+    [Fact]
+    public void WithDefaults_WhenTheEntryAssemblyHasNoInformationalVersion_StampsItsAssemblyVersion()
+    {
+        Assembly entryAssembly = EntryAssembly("Sample.Worker", new Version(4, 5, 6, 7), null);
+
+        LogEvent logEvent = WithEntryAssembly(
+            entryAssembly,
+            () => LogOne(configuration => configuration.WithDefaults()));
+
+        Assert.Equal("4.5.6", Scalar(logEvent, "Version"));
+        Assert.Equal("Sample.Worker", Scalar(logEvent, "Application"));
+    }
+
+    // A process started from unmanaged code has no entry assembly: no made-up name or version is better
+    // than one that points at the wrong application.
+    [Fact]
+    public void WithDefaults_WithNoEntryAssembly_LeavesOutVersionAndApplication()
+    {
+        LogEvent logEvent = WithEntryAssembly(null, () => LogOne(configuration => configuration.WithDefaults()));
+
+        Assert.False(logEvent.Properties.ContainsKey("Version"));
+        Assert.False(logEvent.Properties.ContainsKey("Application"));
+        Assert.True(logEvent.Properties.ContainsKey("ProcessId"));
+    }
+
+    // The first value of a property wins, so what comes before WithDefaults — such as the
+    // Serilog:Properties section that ReadFrom.Configuration reads — overrides the default.
+    [Fact]
+    public void WithDefaults_AfterAnotherValueOfTheProperty_KeepsTheEarlierValue()
+    {
+        Assembly entryAssembly = EntryAssembly("Sample.Api", new Version(1, 0, 0, 0), "1.0.0");
+
+        LogEvent logEvent = WithEntryAssembly(entryAssembly, () => LogOne(configuration => configuration
+            .Enrich.WithProperty("Application", "Orders.Api")
+            .WithDefaults()));
+
+        Assert.Equal("Orders.Api", Scalar(logEvent, "Application"));
+    }
+
+    [Fact]
+    public void WithDefaults_BeforeAnotherValueOfTheProperty_KeepsItsOwnValue()
+    {
+        Assembly entryAssembly = EntryAssembly("Sample.Api", new Version(1, 0, 0, 0), "1.0.0");
+
+        LogEvent logEvent = WithEntryAssembly(entryAssembly, () => LogOne(configuration => configuration
+            .WithDefaults()
+            .Enrich.WithProperty("Application", "Orders.Api")));
+
+        Assert.Equal("Sample.Api", Scalar(logEvent, "Application"));
+    }
+
+    // Version and Application are reserved names: a LogContext property (or a message-template argument)
+    // with the same name replaces the default on that event.
+    [Fact]
+    public void WithDefaults_WithALogContextPropertyOfTheSameName_LetsItReplaceTheDefault()
+    {
+        Assembly entryAssembly = EntryAssembly("Sample.Api", new Version(1, 0, 0, 0), "1.0.0");
+
+        LogEvent logEvent = WithEntryAssembly(entryAssembly, () =>
+        {
+            using (LogContext.PushProperty("Version", "contract-v2"))
+            {
+                return LogOne(configuration => configuration.WithDefaults());
+            }
+        });
+
+        Assert.Equal("contract-v2", Scalar(logEvent, "Version"));
     }
 
     // The enrichers the baseline owns, so they stop being copied into every app's appsettings pair.
     [Fact]
     public void WithDefaults_OnALoggedEvent_AttachesTheThreadAndProcessIds()
     {
-        (ILogger logger, InMemorySink sink) = Build();
+        LogEvent logEvent = LogOne(configuration => configuration.WithDefaults());
 
-        logger.Information("Message");
-
-        LogEvent logEvent = Assert.Single(sink.LogEvents);
-        Assert.True(logEvent.Properties.ContainsKey("ThreadId"));
-        Assert.True(logEvent.Properties.ContainsKey("ProcessId"));
+        Assert.Equal(Environment.CurrentManagedThreadId.ToString(), Scalar(logEvent, "ThreadId"));
+        Assert.Equal(Environment.ProcessId.ToString(), Scalar(logEvent, "ProcessId"));
     }
 
     // WithExceptionDetails is the one worth having: it serializes the exception's own data rather than
@@ -67,11 +138,16 @@ public sealed class SerilogConfigurationExtensionsTests
     [Fact]
     public void WithDefaults_OnALoggedException_AttachesItsDetails()
     {
-        (ILogger logger, InMemorySink sink) = Build();
+        InMemorySink sink = new InMemorySink();
+        LogEvent logEvent;
 
-        logger.Error(new InvalidOperationException("boom"), "Failed");
+        // The logger disposes the sink, which clears it: the event is read before.
+        using (Logger logger = Create(configuration => configuration.WithDefaults(), sink))
+        {
+            logger.Error(new InvalidOperationException("boom"), "Failed");
+            logEvent = Assert.Single(sink.LogEvents);
+        }
 
-        LogEvent logEvent = Assert.Single(sink.LogEvents);
         Assert.True(logEvent.Properties.ContainsKey("ExceptionDetail"));
         Assert.Contains("boom", logEvent.Properties["ExceptionDetail"].ToString());
     }
@@ -81,19 +157,96 @@ public sealed class SerilogConfigurationExtensionsTests
     [Fact]
     public void WithDefaults_InsideALogContextScope_CarriesThePushedProperty()
     {
-        (ILogger logger, InMemorySink sink) = Build();
         Guid correlationId = Guid.NewGuid();
+        LogEvent logEvent;
 
         using (LogContext.PushProperty("CorrelationId", correlationId))
         {
-            logger.Information("Message");
+            logEvent = LogOne(configuration => configuration.WithDefaults());
         }
 
-        Assert.Equal(correlationId.ToString(), Scalar(Assert.Single(sink.LogEvents), "CorrelationId"));
+        Assert.Equal(correlationId.ToString(), Scalar(logEvent, "CorrelationId"));
+    }
+
+    private static LogEvent LogOne(Func<LoggerConfiguration, LoggerConfiguration> configure)
+    {
+        InMemorySink sink = new InMemorySink();
+
+        // The logger disposes the sink, which clears it: the event is read before.
+        using (Logger logger = Create(configure, sink))
+        {
+            logger.Information("Message");
+
+            return Assert.Single(sink.LogEvents);
+        }
+    }
+
+    private static Logger Create(
+        Func<LoggerConfiguration, LoggerConfiguration> configure,
+        InMemorySink sink
+    ) => configure(new LoggerConfiguration().MinimumLevel.Verbose())
+        .WriteTo.Sink(sink)
+        .CreateLogger();
+
+    // WithDefaults reads the entry assembly when it runs, so the logger is built inside the swap.
+    private static LogEvent WithEntryAssembly(
+        Assembly? entryAssembly,
+        Func<LogEvent> act
+    )
+    {
+        Assembly? previous = Assembly.GetEntryAssembly();
+        Assembly.SetEntryAssembly(entryAssembly);
+
+        try
+        {
+            return act();
+        }
+        finally
+        {
+            Assembly.SetEntryAssembly(previous);
+        }
+    }
+
+    // A real assembly with the given name and versions, emitted and loaded into a context of its own,
+    // so the tests do not depend on how the test project itself is versioned.
+    private static Assembly EntryAssembly(
+        string name,
+        Version version,
+        string? informationalVersion
+    )
+    {
+        PersistedAssemblyBuilder builder = new PersistedAssemblyBuilder(
+            new AssemblyName(name) { Version = version },
+            typeof(object).Assembly);
+
+        if (informationalVersion is not null)
+        {
+            ConstructorInfo constructor = typeof(AssemblyInformationalVersionAttribute)
+                .GetConstructor(new Type[] { typeof(string) })!;
+            builder.SetCustomAttribute(new CustomAttributeBuilder(constructor, new object[] { informationalVersion }));
+        }
+
+        builder.DefineDynamicModule(name);
+
+        using (MemoryStream stream = new MemoryStream())
+        {
+            builder.Save(stream);
+            stream.Position = 0;
+
+            return new AssemblyLoadContext(name).LoadFromStream(stream);
+        }
     }
 
     private static string? Scalar(
         LogEvent logEvent,
         string property
     ) => ((ScalarValue)logEvent.Properties[property]).Value?.ToString();
+}
+
+/// <summary>
+/// The tests that replace the entry assembly, which is process-wide, run alone.
+/// </summary>
+[CollectionDefinition(nameof(EntryAssemblyCollection), DisableParallelization = true)]
+public sealed class EntryAssemblyCollection
+{
 }

@@ -26,6 +26,17 @@ updates:
     commit-message:
       prefix: fix
       include: scope
+    # A major of Serilog or of a bundled Serilog package changes what the baseline gives consumers, so it comes by
+    # hand, as a breaking change.
+    ignore:
+      - dependency-name: "Serilog"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Serilog.Enrichers.Process"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Serilog.Enrichers.Thread"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Serilog.Exceptions"
+        update-types: ["version-update:semver-major"]
     groups:
       packages:
         patterns: ["*"]

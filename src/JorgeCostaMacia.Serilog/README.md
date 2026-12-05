@@ -25,7 +25,7 @@ builder.Services.AddSerilog((_, config) => config
     .WithDefaults());
 ```
 
-`WithDefaults()` is an extension on `LoggerConfiguration`, **not** an `Add…` facade: your `AddSerilog` call stays in your `Program`, so what the host composes is visible where it happens. It attaches `FromLogContext`, `ThreadId`, `ProcessId` and exception details, plus `Version` and `Application` read from the entry assembly — the two a configuration file cannot express.
+`AddSerilog` comes from `Serilog.Extensions.Hosting` (or `Serilog.AspNetCore`), and `ReadFrom.Configuration` from `Serilog.Settings.Configuration`: the host references them. `WithDefaults()` is an extension on `LoggerConfiguration`, **not** an `Add…` facade: your `AddSerilog` call stays in your `Program`, so what the host composes is visible where it happens. It attaches `FromLogContext`, `ThreadId`, `ProcessId` and exception details, plus `Version` and `Application` read from the entry assembly — the two a configuration file cannot express.
 
 Your `Serilog` section then declares only what varies per app and per environment:
 
@@ -44,13 +44,17 @@ Your `Serilog` section then declares only what varies per app and per environmen
 }
 ```
 
-No `Enrich` array, no enricher assemblies in `Using`, and **no `Properties:Application`** — Serilog adds properties *if absent*, so a value there would win over the assembly name and you would never see it.
+No `Enrich` array and no enricher assemblies in `Using`.
+
+`Version` is the entry assembly's informational version without its `+` build metadata (the commit), for example `1.4.0` or `1.5.0-dev.12`. When the assembly has no informational version, it is the assembly version as `major.minor.build`. When the process has no entry assembly (it was started from unmanaged code), `WithDefaults()` adds neither `Version` nor `Application`.
+
+The first value of a property wins: Serilog adds an enricher's property only *if absent*. So with `ReadFrom.Configuration` first, as above, a `Properties:Application` or `Properties:Version` entry in the section overrides the default. Add one only when you want to replace the value, not by habit. `Version` and `Application` are reserved names: a message-template argument or a `LogContext` property with the same name replaces the value on that event, so give your own properties other names.
 
 Bundled Serilog packages: `Exceptions` and the `Process` / `Thread` enrichers — the ones the baseline needs. Your sinks, and `Serilog.Settings.Configuration` for the section above, stay with the host that chooses them.
 
 ## Requirements
 
-The **.NET 10** or **.NET 11** SDK.
+A project on **.NET 10** or **.NET 11**.
 
 ## About
 
