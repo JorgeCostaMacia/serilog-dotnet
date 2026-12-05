@@ -6,6 +6,8 @@ using Serilog;
 using Serilog.Context;
 using Serilog.Core;
 using Serilog.Events;
+using Serilog.Exceptions.Core;
+using Serilog.Exceptions.Destructurers;
 using Serilog.Sinks.InMemory;
 
 namespace JorgeCostaMacia.Serilog.Tests.Infrastructure;
@@ -152,6 +154,67 @@ public sealed class SerilogConfigurationExtensionsTests
         Assert.Contains("boom", logEvent.Properties["ExceptionDetail"].ToString());
     }
 
+    // The stack is in the event's own exception: the detail leaves it out, as the parameterless
+    // WithExceptionDetails() of Serilog.Exceptions does.
+    [Fact]
+    public void WithDefaults_OnALoggedException_LeavesTheStackTraceOutOfTheDetails()
+    {
+        LogEvent logEvent = LogOneException(Thrown(), configuration => configuration.WithDefaults());
+
+        Assert.NotNull(logEvent.Exception!.StackTrace);
+        Assert.DoesNotContain("StackTrace", logEvent.Properties["ExceptionDetail"].ToString());
+    }
+
+    // A library exception that reflection reads badly (EF Core's DbUpdateException walks into the whole
+    // DbContext) gets its own destructurer, and the rest of the baseline stays the same.
+    [Fact]
+    public void WithDefaults_WithADestructurer_ReadsItsExceptionTypeWithIt()
+    {
+        OrderRejectedException exception = new OrderRejectedException("order-42", new string('x', 10_000));
+
+        LogEvent byReflection = LogOneException(exception, configuration => configuration.WithDefaults());
+        LogEvent byDestructurer = LogOneException(
+            exception,
+            configuration => configuration.WithDefaults(new OrderRejectedExceptionDestructurer()));
+
+        Assert.Contains("xxxxxxxxxx", byReflection.Properties["ExceptionDetail"].ToString());
+        string detail = byDestructurer.Properties["ExceptionDetail"].ToString();
+        Assert.Contains("order-42", detail);
+        Assert.DoesNotContain("xxxxxxxxxx", detail);
+        Assert.DoesNotContain("StackTrace", detail);
+        Assert.True(byDestructurer.Properties.ContainsKey("ProcessId"));
+    }
+
+    [Fact]
+    public void WithDefaults_WithNullDestructurers_Throws()
+    {
+        LoggerConfiguration configuration = new LoggerConfiguration();
+
+        Assert.Throws<ArgumentNullException>("destructurers", () => configuration.WithDefaults(null!));
+    }
+
+    [Fact]
+    public void WithDefaults_WithANullDestructurer_Throws()
+    {
+        LoggerConfiguration configuration = new LoggerConfiguration();
+
+        Assert.Throws<ArgumentException>(
+            "destructurers",
+            () => configuration.WithDefaults(new OrderRejectedExceptionDestructurer(), null!));
+    }
+
+    // Serilog.Exceptions keeps one destructurer per exception type: a second one for the same type is a
+    // mistake in the host's setup, and it fails when the logger is configured, not when an error is logged.
+    [Fact]
+    public void WithDefaults_WithTwoDestructurersForOneType_Throws()
+    {
+        LoggerConfiguration configuration = new LoggerConfiguration();
+
+        Assert.Throws<ArgumentException>(() => configuration.WithDefaults(
+            new OrderRejectedExceptionDestructurer(),
+            new OrderRejectedExceptionDestructurer()));
+    }
+
     // FromLogContext is what makes the correlation style work: the identifiers are pushed once
     // per scope and every statement inside carries them without naming them.
     [Fact]
@@ -178,6 +241,34 @@ public sealed class SerilogConfigurationExtensionsTests
             logger.Information("Message");
 
             return Assert.Single(sink.LogEvents);
+        }
+    }
+
+    private static LogEvent LogOneException(
+        Exception exception,
+        Func<LoggerConfiguration, LoggerConfiguration> configure
+    )
+    {
+        InMemorySink sink = new InMemorySink();
+
+        // The logger disposes the sink, which clears it: the event is read before.
+        using (Logger logger = Create(configure, sink))
+        {
+            logger.Error(exception, "Failed");
+
+            return Assert.Single(sink.LogEvents);
+        }
+    }
+
+    private static Exception Thrown()
+    {
+        try
+        {
+            throw new InvalidOperationException("boom");
+        }
+        catch (InvalidOperationException exception)
+        {
+            return exception;
         }
     }
 
@@ -241,6 +332,43 @@ public sealed class SerilogConfigurationExtensionsTests
         LogEvent logEvent,
         string property
     ) => ((ScalarValue)logEvent.Properties[property]).Value?.ToString();
+}
+
+/// <summary>
+/// A library exception that carries a large object, as EF Core's DbUpdateException carries its DbContext.
+/// </summary>
+public sealed class OrderRejectedException : Exception
+{
+    public OrderRejectedException(
+        string orderId,
+        string payload
+    ) : base("Order rejected")
+    {
+        OrderId = orderId;
+        Payload = payload;
+    }
+
+    public string OrderId { get; }
+
+    public string Payload { get; }
+}
+
+/// <summary>
+/// Writes the order identifier of an <see cref="OrderRejectedException"/>, and not its payload.
+/// </summary>
+public sealed class OrderRejectedExceptionDestructurer : ExceptionDestructurer
+{
+    public override Type[] TargetTypes => new Type[] { typeof(OrderRejectedException) };
+
+    public override void Destructure(
+        Exception exception,
+        IExceptionPropertiesBag propertiesBag,
+        Func<Exception, IReadOnlyDictionary<string, object?>?> destructureException
+    )
+    {
+        base.Destructure(exception, propertiesBag, destructureException);
+        propertiesBag.AddProperty("OrderId", ((OrderRejectedException)exception).OrderId);
+    }
 }
 
 /// <summary>

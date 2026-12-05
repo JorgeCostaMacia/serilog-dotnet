@@ -1,6 +1,8 @@
 using System.Reflection;
 using Serilog;
 using Serilog.Exceptions;
+using Serilog.Exceptions.Core;
+using Serilog.Exceptions.Destructurers;
 
 namespace JorgeCostaMacia.Serilog.Infrastructure;
 
@@ -41,15 +43,59 @@ public static class SerilogConfigurationExtensions
     /// replaces the value on that event.
     /// </para>
     /// </remarks>
-    public static LoggerConfiguration WithDefaults(this LoggerConfiguration configuration)
+    public static LoggerConfiguration WithDefaults(this LoggerConfiguration configuration) => WithDefaults(
+        configuration,
+        Array.Empty<IExceptionDestructurer>());
+
+    /// <summary>
+    /// Applies the baseline, as <see cref="WithDefaults(LoggerConfiguration)"/> does, with more exception
+    /// destructurers next to the defaults of Serilog.Exceptions.
+    /// </summary>
+    /// <param name="configuration">The logger configuration to enrich.</param>
+    /// <param name="destructurers">
+    /// The destructurers for the exception types of a library that the defaults read badly, such as the
+    /// <c>DbUpdateExceptionDestructurer</c> of <c>Serilog.Exceptions.EntityFrameworkCore</c>.
+    /// </param>
+    /// <returns>The same <paramref name="configuration"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="configuration"/> or <paramref name="destructurers"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destructurers"/> holds a <see langword="null"/>, or a destructurer for an exception type
+    /// that another destructurer already covers.
+    /// </exception>
+    /// <remarks>
+    /// Without a destructurer for it, an exception is read by reflection, property by property. For
+    /// <c>DbUpdateException</c> of EF Core, that walks from its entries into the <c>DbContext</c> and writes
+    /// every tracked entity (more than 1 MB for one failed save of 51 rows on PostgreSQL). Its destructurer writes
+    /// only the entries of the failed batch, with their values. Every other part of the baseline is the same
+    /// as in <see cref="WithDefaults(LoggerConfiguration)"/>.
+    /// </remarks>
+    public static LoggerConfiguration WithDefaults(
+        this LoggerConfiguration configuration,
+        params IExceptionDestructurer[] destructurers
+    )
     {
         ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(destructurers);
+
+        if (Array.IndexOf(destructurers, null) >= 0)
+        {
+            throw new ArgumentException("A destructurer is null.", nameof(destructurers));
+        }
+
+        // The same options as the parameterless WithExceptionDetails(): the default destructurers, and no
+        // StackTrace, which the event's exception already carries.
+        DestructuringOptionsBuilder options = new DestructuringOptionsBuilder()
+            .WithDefaultDestructurers()
+            .WithIgnoreStackTraceAndTargetSiteExceptionFilter()
+            .WithDestructurers(destructurers);
 
         configuration
             .Enrich.FromLogContext()
             .Enrich.WithThreadId()
             .Enrich.WithProcessId()
-            .Enrich.WithExceptionDetails();
+            .Enrich.WithExceptionDetails(options);
 
         Assembly? entryAssembly = Assembly.GetEntryAssembly();
 
