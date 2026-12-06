@@ -4,6 +4,10 @@ Every released version, newest first. Each entry starts with what a consumer of 
 
 ## [10.3.2](https://github.com/JorgeCostaMacia/serilog-dotnet/compare/v10.3.1...v10.3.2) (2026-12-05)
 
+`Version` is now the entry assembly's informational version without its `+` build metadata. For most services it does not change: `1.4.0` stays `1.4.0`. It changes when the informational version differs from the assembly version: a prerelease logs `1.5.0-dev.12` where it logged `1.5.0`, a `<Version>` with a suffix logs the suffix, and an `<AssemblyVersion>` set apart from `<Version>` no longer shows. A query, a dashboard or an alert that filters on the old value of `Version` needs the new one.
+
+A process with no entry assembly (started from unmanaged code) no longer logs `Version` `"0.0.0"` and an empty `Application`: both properties are absent.
+
 
 ### Fixed
 
