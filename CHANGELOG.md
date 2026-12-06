@@ -2,6 +2,13 @@
 
 Every released version, newest first. Each entry starts with what a consumer of this package has to do, when there is something, then lists every change that reaches them. Changes to the docs, CI, tests or build alone are not listed. Up to 10.3.1, an entry listed only what to act on, and versions with nothing to act on were not listed.
 
+## [10.4.0](https://github.com/JorgeCostaMacia/serilog-dotnet/compare/v10.3.2...v10.4.0) (2026-12-05)
+
+
+### Added
+
+* let WithDefaults take exception destructurers next to the defaults ([#12](https://github.com/JorgeCostaMacia/serilog-dotnet/issues/12)) ([99bb207](https://github.com/JorgeCostaMacia/serilog-dotnet/commit/99bb207bab87e8c2e12bfa28ba46498451145636))
+
 ## [10.3.2](https://github.com/JorgeCostaMacia/serilog-dotnet/compare/v10.3.1...v10.3.2) (2026-12-05)
 
 
