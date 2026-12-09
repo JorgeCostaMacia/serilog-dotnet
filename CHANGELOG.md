@@ -2,6 +2,13 @@
 
 Every released version, newest first. Each entry starts with what a consumer of this package has to do, when there is something, then lists every change that reaches them. Changes to the docs, CI, tests or build alone are not listed. Up to 10.3.1, an entry listed only what to act on, and versions with nothing to act on were not listed.
 
+## [10.4.1](https://github.com/JorgeCostaMacia/serilog-dotnet/compare/v10.4.0...v10.4.1) (2026-12-09)
+
+
+### Fixed
+
+* **deps:** bump Serilog to 4.4.2 ([#19](https://github.com/JorgeCostaMacia/serilog-dotnet/issues/19)) ([1f01a1d](https://github.com/JorgeCostaMacia/serilog-dotnet/commit/1f01a1dca04edb975c2d2902d6a25a51ceb740a7))
+
 ## [10.4.0](https://github.com/JorgeCostaMacia/serilog-dotnet/compare/v10.3.2...v10.4.0) (2026-12-05)
 
 
